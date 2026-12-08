@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+build/
+Debug/
+Release/
+*.o
+*.elf
+*.bin
+*.hex

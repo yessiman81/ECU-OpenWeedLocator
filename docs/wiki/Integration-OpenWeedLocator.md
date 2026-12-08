@@ -1,0 +1,48 @@
+# Intégration avec OpenWeedLocator
+
+OpenWeedLocator (OWL) détecte les mauvaises herbes dans l'image et, d'origine, commande des
+relais par les GPIO du Raspberry Pi. Ici, on remplace ces relais par la rampe CAN : 72 voies
+au lieu de quelques relais, avec la surveillance des ECU en plus.
+
+## Principe
+
+1. OWL donne, pour chaque image, la liste des boîtes détectées `(x, y, largeur, hauteur)`.
+2. La largeur de l'image est découpée en 72 bandes verticales, une par buse.
+3. Chaque boîte allume les bandes qu'elle recouvre.
+4. Les 72 bits sont répartis en 3 masques de 24 bits et envoyés par `boom.set_outputs()`.
+
+La fonction `boxes_to_masks()` de [`examples/owl_bridge.py`](../../examples/owl_bridge.py) fait les étapes 2 à 4.
+
+## Branchement dans OWL
+
+À l'endroit où OWL déclenche ses sorties pour une image (son gestionnaire de relais),
+remplacez l'appel aux GPIO par :
+
+```python
+import sys
+sys.path.insert(0, "/chemin/vers/ECU-OpenWeedLocator/controller")
+sys.path.insert(0, "/chemin/vers/ECU-OpenWeedLocator/examples")
+from boom_can import Boom
+from owl_bridge import boxes_to_masks
+
+boom = Boom("can0")            # une seule fois, au démarrage d'OWL
+
+# à chaque image traitée :
+boom.set_outputs(boxes_to_masks(boxes, frame_width))
+```
+
+Et appelez `boom.close()` à l'arrêt d'OWL.
+
+L'emplacement exact dépend de la version d'OWL installée : cherchez le code qui reçoit les
+boîtes détectées et appelle le contrôleur de relais.
+
+## Réglages pratiques
+
+- **Correspondance caméra / rampe** : si la caméra ne voit qu'une partie de la rampe,
+  réduisez `LANES_USED` ou décalez les voies dans `boxes_to_masks()`.
+- **Ordre des ECU** : si l'ECU 0 est à droite de l'image, inversez l'index des voies
+  (`lane = LANES_USED - 1 - lane`).
+- **Délai d'ouverture** : la buse est derrière la caméra. Si la distance et la vitesse
+  l'exigent, retardez l'envoi du masque (file d'attente horodatée) ou prolongez l'ouverture.
+- **Fréquence** : appelez `set_outputs` au moins toutes les 200 ms, sinon toutes les sorties
+  passent à 0 (c'est voulu : vision figée = pas de pulvérisation).
