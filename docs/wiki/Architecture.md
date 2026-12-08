@@ -1,12 +1,13 @@
 # Architecture
 
 ```
-            ┌──────────────────────────── Raspberry Pi ─────────────────────────────┐
- Caméra ──► │ OpenWeedLocator (détection) ──set_outputs()──► boom_can.py (Boom)     │
-            │                                                 │  BCM noyau : 10 ms │
-            └─────────────────────────────────────────────────┼────────────────────┘
-                                                              │ CAN 500 kbit/s
-              ┌───────────────────────────┬───────────────────┴───────┐
+          ┌─────────────────────────── Arduino VENTUNO Q ───────────────────────────┐
+          │  Linux (Qualcomm)                         MCU STM32H5                   │
+ Caméra ─►│  OpenWeedLocator ─► boom_can.py ─Bridge─► ventuno_mcu.ino ─ CAN-FD PHY ─┼─┐
+          │  (détection)        set_outputs()  (RPC)  10 ms, séquence, CRC          │ │
+          └──────────────────────────────────────────────────────────────────────────┘ │
+                       CAN 500 kbit/s (bornier à vis, terminaison intégrée)            │
+              ┌───────────────────────────┬────────────────────────────────────────────┘
               ▼                           ▼                           ▼
         ECU 0 (SW2=0)               ECU 1 (SW2=1)               ECU 2 (SW2=2)
         STM32G0B1 + 3×74AHCT595     idem                        idem
@@ -15,22 +16,27 @@
 
 ## Rôle de chaque élément
 
-### OpenWeedLocator
+### OpenWeedLocator (Linux du VENTUNO Q)
 Analyse chaque image et donne la position des mauvaises herbes. La passerelle
 (`examples/owl_bridge.py`) traduit ces positions en un masque de 24 bits par ECU.
 
-### Contrôleur de rampe (`controller/boom_can.py`)
-- Envoie une trame de commande par ECU toutes les **10 ms**. L'envoi cyclique est confié au
-  noyau Linux (Broadcast Manager de SocketCAN) : la cadence reste régulière même si Python
-  est occupé.
-- Un fil Python fait avancer le **compteur de séquence** à chaque période. Si ce fil se bloque,
-  le compteur se fige et les ECU coupent en 50 ms : un Pi planté ne peut pas laisser les buses
-  ouvertes.
-- Met toutes les sorties à 0 si la vision n'a rien envoyé depuis **200 ms**.
-- Reçoit les statuts et diagnostics des ECU et signale ceux qui ne répondent plus.
-- Gère l'arrêt d'urgence et le réarmement.
+### Contrôleur de rampe, partie Linux (`controller/boom_can.py`)
+- Transmet les masques au MCU par le **Bridge Arduino** (RPC entre Linux et le MCU).
+- Relit les statuts et diagnostics des ECU, signale ceux qui ne répondent plus.
+- Commande l'arrêt d'urgence et le réarmement.
+
+Sur le VENTUNO Q, les ports CAN-FD sont pilotés par le MCU : Linux n'a pas d'interface `can0`.
+
+### Contrôleur de rampe, partie MCU (`controller/ventuno_mcu/ventuno_mcu.ino`)
+- Envoie une trame de commande par ECU toutes les **10 ms**, avec compteur de séquence et CRC-8.
+  Le temps réel est assuré par le MCU, pas par Linux.
+- Met toutes les sorties à 0 si Linux n'a rien envoyé depuis **200 ms** (vision figée,
+  programme Python bloqué, Linux redémarré).
+- Si la boucle du MCU se bloque, le compteur se fige et les ECU coupent en 50 ms.
+- Répète la trame STOP toutes les 100 ms pendant un arrêt d'urgence.
 
 ### ECU24_CAN_MULTI (`firmware/ecu_can.c`)
+- Carte **multitension 12-24 V**.
 - Vérifie chaque trame (longueur, CRC-8, séquence).
 - Applique les sorties seulement en mode **RUN**.
 - Coupe tout si les commandes cessent, sur arrêt d'urgence, ou sur défaut matériel.
@@ -41,9 +47,10 @@ Analyse chaque image et donne la position des mauvaises herbes. La passerelle
 
 | Panne | Qui la détecte | Effet |
 |---|---|---|
-| Vision bloquée | Pi (200 ms) | sorties à 0 envoyées |
-| Programme Python bloqué | ECU (séquence figée, 50 ms) | mode SAFE |
-| Câble CAN coupé / Pi éteint | ECU (50 ms) | mode SAFE |
+| Vision ou Python bloqué, Linux planté | MCU du VENTUNO Q (200 ms) | sorties à 0 envoyées |
+| MCU du VENTUNO Q bloqué | ECU (séquence figée, 50 ms) | mode SAFE |
+| Câble CAN coupé / VENTUNO Q éteint | ECU (50 ms) | mode SAFE |
 | Firmware ECU bloqué | STWD100 | /OE coupé ou redémarrage |
 | Trame corrompue | ECU (CRC) | trame ignorée, comptée |
 | Surintensité, surchauffe | ECU | mode FAULT verrouillé |
+| Alimentation trop basse | ECU | drapeau `power_low` (9 V en 12 V, 18 V en 24 V) |

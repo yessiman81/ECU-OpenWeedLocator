@@ -1,17 +1,19 @@
 # ECU-OpenWeedLocator
 
 Commande CAN de 3 cartes **ECU24_CAN_MULTI** (STM32G0B1, 24 sorties chacune, soit 72 buses)
-à partir d'un **OpenWeedLocator** (OWL) sur Raspberry Pi.
+à partir d'un **OpenWeedLocator** (OWL) sur **Arduino VENTUNO Q**.
 
-La vision repère les mauvaises herbes, le contrôleur Python envoie l'état des buses
-toutes les 10 ms sur le bus CAN, et chaque ECU pilote ses 24 sorties en toute sécurité :
+La vision (sous Linux) repère les mauvaises herbes, le MCU du VENTUNO Q envoie l'état des
+buses toutes les 10 ms sur le bus CAN, et chaque ECU pilote ses 24 sorties en toute sécurité :
 coupure automatique si les commandes s'arrêtent, arrêt d'urgence verrouillé,
-surveillance du courant, de la température et de l'alimentation.
+surveillance du courant, de la température et de l'alimentation (cartes multitension 12-24 V).
 
 ```
- Caméra ──► Raspberry Pi (OWL + boom_can.py) ──CAN 500 kbit/s──► ECU 0 ─► 24 buses
-                                                         ├──────► ECU 1 ─► 24 buses
-                                                         └──────► ECU 2 ─► 24 buses
+ Caméra ──► VENTUNO Q : Linux (OWL + boom_can.py) ─Bridge─► MCU STM32H5 (ventuno_mcu.ino)
+                                                                  │ CAN 500 kbit/s
+                                         ┌────────────────────────┼────────────────────┐
+                                         ▼                        ▼                    ▼
+                                  ECU 0 ─► 24 buses        ECU 1 ─► 24 buses    ECU 2 ─► 24 buses
 ```
 
 ## Contenu du dépôt
@@ -19,7 +21,8 @@ surveillance du courant, de la température et de l'alimentation.
 | Dossier | Contenu |
 |---|---|
 | [`firmware/ecu_can.c`](firmware/ecu_can.c) | Protocole CAN v2 côté ECU (STM32G0B1) : réception, sécurité, statut, diagnostic |
-| [`controller/boom_can.py`](controller/boom_can.py) | Contrôleur de rampe côté Raspberry Pi (python-can, SocketCAN) |
+| [`controller/ventuno_mcu/ventuno_mcu.ino`](controller/ventuno_mcu/ventuno_mcu.ino) | Maître CAN temps réel sur le MCU STM32H5 du VENTUNO Q |
+| [`controller/boom_can.py`](controller/boom_can.py) | Interface Python côté Linux du VENTUNO Q (Bridge Arduino) |
 | [`examples/owl_bridge.py`](examples/owl_bridge.py) | Exemple : convertir les détections OWL en voies de buses |
 | [`docs/wiki/`](docs/wiki/) | Documentation complète (copie du wiki GitHub) |
 
@@ -27,11 +30,13 @@ surveillance du courant, de la température et de l'alimentation.
 
 ### 1. Matériel nécessaire
 
-- Raspberry Pi avec OpenWeedLocator installé.
-- Une interface CAN pour le Pi (carte HAT MCP2515/MCP2518FD ou adaptateur USB compatible SocketCAN).
+- Un **Arduino VENTUNO Q** (ABX00181) avec OpenWeedLocator et Arduino App Lab. Son port
+  CAN-FD du bornier à vis (transceiver et terminaison intégrés) sert de maître du bus.
 - 3 cartes ECU24_CAN_MULTI, adresse réglée sur SW2 : **0**, **1** et **2**.
-- Câble CAN torsadé (CAN_H / CAN_L / GND), **une résistance de 120 Ω à chaque extrémité** du bus.
-- Alimentation 24 V pour les buses (seuil bas de 18 V surveillé par l'ECU).
+- Câble CAN torsadé (CAN_H / CAN_L / GND). Le VENTUNO Q se place à une extrémité (terminaison
+  intégrée), **une résistance de 120 Ω** à l'autre extrémité, sur le dernier ECU.
+- Alimentation **12 V ou 24 V** : les ECU sont multitension et adaptent leur seuil d'alarme
+  (9 V en 12 V, 18 V en 24 V).
 
 Détails : [Câblage](docs/wiki/Cablage.md).
 
@@ -45,33 +50,34 @@ STWD100 et réglez `WD_DRIVES_NRST` en conséquence.
 
 Détails : [Firmware ECU](docs/wiki/Firmware-ECU.md).
 
-### 3. Préparer le Raspberry Pi
+Par défaut (`V_NOMINAL_V = 0`), chaque ECU détecte au démarrage s'il est en 12 V ou en 24 V.
 
-```bash
-sudo ip link set can0 up type can bitrate 500000 sample-point 0.875 restart-ms 100
-pip install -r controller/requirements.txt
-```
+### 3. Préparer le VENTUNO Q
+
+Sur le VENTUNO Q, le CAN est piloté par le MCU STM32H5, pas par Linux. Dans **Arduino App Lab**,
+créez une application avec :
+- `controller/ventuno_mcu/ventuno_mcu.ino` comme sketch (MCU) ;
+- `controller/boom_can.py` côté Python (Linux).
+
+Le sketch utilise l'API de la bibliothèque Arduino_CAN : vérifiez qu'elle est disponible pour le
+VENTUNO Q dans votre cœur Arduino Zephyr (sinon, voir [Contrôleur VENTUNO Q](docs/wiki/Controleur-Python.md)).
 
 ### 4. Premier essai
 
-```bash
-python3 controller/boom_can.py
-```
-
-Le script allume la voie 1 des ECU 0 et 1 et affiche, toutes les 100 ms, le mode, la tension,
+Lancez l'application dans App Lab. Le script Python allume la voie 1 des ECU 0 et 1 et affiche, toutes les 100 ms, le mode, la tension,
 le courant, la température et les défauts de chaque ECU. Un ECU qui n'envoie plus de statut
-depuis 300 ms est signalé comme absent. `Ctrl+C` envoie un arrêt d'urgence puis ferme le bus.
+depuis 300 ms est signalé comme absent. À l'arrêt de l'application, un arrêt d'urgence est envoyé.
 
 ### 5. Utilisation avec OpenWeedLocator
 
 ```python
 from boom_can import Boom
-boom = Boom("can0")
+boom = Boom()
 boom.set_outputs([masque_ecu0, masque_ecu1, masque_ecu2])   # 24 bits par ECU, bit 0 = voie 1
 ```
 
-Appelez `set_outputs` à chaque image traitée par OWL. Si la vision ne met plus à jour pendant
-200 ms, toutes les sorties passent à 0. Un exemple de conversion boîtes → voies est fourni dans
+Appelez `set_outputs` à chaque image traitée par OWL. Si Linux ne met plus à jour pendant
+200 ms, le MCU met toutes les sorties à 0. Un exemple de conversion boîtes → voies est fourni dans
 [`examples/owl_bridge.py`](examples/owl_bridge.py).
 
 Détails : [Intégration OpenWeedLocator](docs/wiki/Integration-OpenWeedLocator.md).
@@ -91,7 +97,9 @@ Après un réarmement, un ECU attend 3 commandes valides avant de rallumer ses s
 | Situation | Réaction |
 |---|---|
 | Plus de commande valide depuis 50 ms | L'ECU coupe ses sorties (mode SAFE) |
-| Vision figée depuis 200 ms | Le Pi envoie des sorties à 0 |
+| Vision ou Linux figé depuis 200 ms | Le MCU du VENTUNO Q envoie des sorties à 0 |
+| MCU du VENTUNO Q bloqué | Séquence figée : les ECU coupent en 50 ms |
+| Alimentation basse | Drapeau `power_low` : sous 9 V (réseau 12 V) ou 18 V (réseau 24 V) |
 | Trame STOP (ID 0x001) | Coupure immédiate, verrouillée jusqu'au RELEASE |
 | Surintensité (> 15 A) ou surchauffe (> 85 °C) | Mode FAULT verrouillé |
 | Trame corrompue (CRC-8 faux) | Ignorée et comptée |
@@ -105,12 +113,12 @@ Le protocole est décrit trame par trame dans [Protocole CAN](docs/wiki/Protocol
 - [Protocole CAN v2](docs/wiki/Protocole-CAN.md)
 - [Câblage](docs/wiki/Cablage.md)
 - [Firmware ECU](docs/wiki/Firmware-ECU.md)
-- [Contrôleur Python](docs/wiki/Controleur-Python.md)
+- [Contrôleur VENTUNO Q](docs/wiki/Controleur-Python.md)
 - [Intégration OpenWeedLocator](docs/wiki/Integration-OpenWeedLocator.md)
 - [Dépannage](docs/wiki/Depannage.md)
 
 ## Avertissement
 
 Ce système commande des actionneurs agricoles. Testez-le à vide (sans produit) avant tout
-usage au champ, et gardez un arrêt d'urgence matériel qui coupe l'alimentation 24 V
+usage au champ, et gardez un arrêt d'urgence matériel qui coupe l'alimentation des buses
 indépendamment du logiciel.

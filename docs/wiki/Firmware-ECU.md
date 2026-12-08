@@ -56,6 +56,22 @@ for (;;) {
 
 `read_sw2`, `millis`, `rx_queue_pop`, etc. sont des noms d'exemple à remplacer par ceux de votre projet.
 
+## Alimentation 12-24 V
+
+La carte fonctionne en **12 V comme en 24 V**. Le seuil du drapeau `power_low` suit la
+tension nominale :
+
+| Réseau | Seuil `power_low` |
+|---|---|
+| 12 V | 9 V |
+| 24 V | 18 V |
+
+Avec `V_NOMINAL_V = 0` (par défaut), l'ECU mesure sa tension **une seule fois**, 1 s après le
+démarrage et dès qu'elle dépasse 9 V : au-dessus de 16,5 V il retient 24 V, sinon 12 V.
+`ecu_supply_nominal()` renvoie la valeur retenue (0 tant qu'elle n'est pas détectée).
+Si une batterie 24 V peut être très déchargée au démarrage, forcez `V_NOMINAL_V = 24` ;
+sur un tracteur 12 V, vous pouvez forcer `V_NOMINAL_V = 12`.
+
 ## Réglage du FDCAN
 
 - Mode CAN classique (pas CAN FD), 500 kbit/s, point d'échantillonnage 87,5 %.
@@ -71,7 +87,10 @@ for (;;) {
 | `SEQ_MAX_GAP` | 4 | saut de séquence toléré |
 | `I_MAX_A` | 15.0 | courant maximal (selon les buses) |
 | `T_MAX_C` | 85 | température maximale |
-| `V_MIN_V` | 18.0 | tension minimale du 24 V |
+| `V_NOMINAL_V` | 0 | alimentation : 0 = détection automatique, 12 ou 24 = forcé |
+| `V_AUTO_SPLIT_V` | 16.5 | détection : au-dessus 24 V, en dessous 12 V |
+| `V_MIN_RATIO` | 0.75 | seuil de `power_low` = 75 % du nominal (9 V / 18 V) |
+| `V_MIN_FLOOR_V` | 9.0 | seuil appliqué avant la détection |
 | `WD_DRIVES_NRST` | 0 | câblage du STWD100 (voir [Câblage](Cablage.md)) |
 
 ## Flasher

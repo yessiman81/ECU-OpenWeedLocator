@@ -1,8 +1,11 @@
 # Intégration avec OpenWeedLocator
 
 OpenWeedLocator (OWL) détecte les mauvaises herbes dans l'image et, d'origine, commande des
-relais par les GPIO du Raspberry Pi. Ici, on remplace ces relais par la rampe CAN : 72 voies
-au lieu de quelques relais, avec la surveillance des ECU en plus.
+relais par des GPIO. Ici, OWL tourne sous Linux sur l'**Arduino VENTUNO Q** et commande la rampe
+CAN : 72 voies au lieu de quelques relais, avec la surveillance des ECU en plus.
+
+Le VENTUNO Q doit pouvoir faire tourner OWL (Python, OpenCV) sous Linux : vérifiez la
+compatibilité de la version d'OWL et de la caméra (USB ou MIPI CSI) avant le montage.
 
 ## Principe
 
@@ -25,13 +28,15 @@ sys.path.insert(0, "/chemin/vers/ECU-OpenWeedLocator/examples")
 from boom_can import Boom
 from owl_bridge import boxes_to_masks
 
-boom = Boom("can0")            # une seule fois, au démarrage d'OWL
+boom = Boom()                  # une seule fois, au démarrage d'OWL
 
 # à chaque image traitée :
 boom.set_outputs(boxes_to_masks(boxes, frame_width))
 ```
 
-Et appelez `boom.close()` à l'arrêt d'OWL.
+Et appelez `boom.close()` à l'arrêt d'OWL. Le module `boom_can.py` passe par le Bridge
+Arduino : OWL doit tourner dans l'application App Lab qui contient aussi le sketch
+`ventuno_mcu.ino` (voir [Contrôleur](Controleur-Python.md)).
 
 L'emplacement exact dépend de la version d'OWL installée : cherchez le code qui reçoit les
 boîtes détectées et appelle le contrôleur de relais.
@@ -45,4 +50,4 @@ boîtes détectées et appelle le contrôleur de relais.
 - **Délai d'ouverture** : la buse est derrière la caméra. Si la distance et la vitesse
   l'exigent, retardez l'envoi du masque (file d'attente horodatée) ou prolongez l'ouverture.
 - **Fréquence** : appelez `set_outputs` au moins toutes les 200 ms, sinon toutes les sorties
-  passent à 0 (c'est voulu : vision figée = pas de pulvérisation).
+  passent à 0 (c'est voulu : vision figée = pas de pulvérisation). Ce délai est surveillé par le MCU.

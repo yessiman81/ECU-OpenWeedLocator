@@ -7,8 +7,8 @@ située sous chaque mauvaise herbe détectée.
 Hypothèse : 3 ECU x 24 voies = 72 voies réparties de gauche à droite sur la largeur
 de l'image. Adapter LANES_USED et l'ordre des ECU à votre rampe.
 
-Lancer depuis la racine du dépôt :
-    PYTHONPATH=controller python3 examples/owl_bridge.py
+À lancer sur le VENTUNO Q dans une application App Lab, avec controller/boom_can.py
+à côté et controller/ventuno_mcu/ventuno_mcu.ino chargé sur le MCU.
 """
 from boom_can import Boom, N_ECU
 
@@ -32,13 +32,18 @@ def boxes_to_masks(boxes, frame_width: int) -> list[int]:
 if __name__ == "__main__":
     import time
 
-    boom = Boom("can0")
+    from arduino.app_utils import App
+
+    boom = Boom()
+    demo = [(100, 50, 40, 40), (900, 200, 60, 30)]
+
+    # Remplacer cette boucle par l'appel depuis OWL, à l'endroit où il déclenche ses sorties :
+    #     boom.set_outputs(boxes_to_masks(boxes, frame_width))
+    def loop():
+        boom.set_outputs(boxes_to_masks(demo, frame_width=1280))
+        time.sleep(0.05)
+
     try:
-        # Remplacer cette boucle par l'appel depuis OWL, à l'endroit où il déclenche ses sorties :
-        #     boom.set_outputs(boxes_to_masks(boxes, frame_width))
-        demo = [(100, 50, 40, 40), (900, 200, 60, 30)]
-        while True:
-            boom.set_outputs(boxes_to_masks(demo, frame_width=1280))
-            time.sleep(0.05)
+        App.run(user_loop=loop)
     finally:
         boom.close()

@@ -10,15 +10,15 @@
 
 | ID | Sens | Nom | Période |
 |---|---|---|---|
-| `0x001` | Pi → tous | SAFETY (STOP / RELEASE) | sur événement, STOP répété toutes les 100 ms |
-| `0x100 + n` | Pi → ECU n | CMD (sorties) | 10 ms |
-| `0x200 + n` | ECU n → Pi | STATUS | 100 ms, ou plus tôt si les défauts changent (au plus 1 / 10 ms) |
-| `0x210 + n` | ECU n → Pi | DIAG | 100 ms |
+| `0x001` | VENTUNO Q → tous | SAFETY (STOP / RELEASE) | sur événement, STOP répété toutes les 100 ms |
+| `0x100 + n` | VENTUNO Q → ECU n | CMD (sorties) | 10 ms |
+| `0x200 + n` | ECU n → VENTUNO Q | STATUS | 100 ms, ou plus tôt si les défauts changent (au plus 1 / 10 ms) |
+| `0x210 + n` | ECU n → VENTUNO Q | DIAG | 100 ms |
 
 `n` est l'adresse lue sur SW2 au démarrage. Le masque du RELEASE fait 8 bits :
 utilisez des adresses de **0 à 7**.
 
-## CRC-8 (trames Pi → ECU)
+## CRC-8 (trames VENTUNO Q → ECU)
 
 Les trames SAFETY et CMD portent un CRC dans l'octet 7 :
 
@@ -76,7 +76,7 @@ Règles côté ECU :
 | 2 | `wd_oe` | sortie /OE coupée (chien de garde) |
 | 3 | `overcurrent` | courant > 15 A |
 | 4 | `overtemp` | température > 85 °C |
-| 5 | `power_low` | 5 V absent ou 24 V < 18 V |
+| 5 | `power_low` | 5 V absent ou alimentation < 75 % du nominal (9 V en 12 V, 18 V en 24 V) |
 | 6 | `seq_error` | trame perdue ou CRC faux depuis le dernier statut |
 | 7 | `boot` | moins d'une seconde depuis le démarrage |
 

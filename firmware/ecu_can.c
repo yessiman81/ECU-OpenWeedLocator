@@ -1,4 +1,4 @@
-/* ecu_can.c : protocole CAN v2, ECU24_CAN_MULTI (STM32G0B1) */
+/* ecu_can.c : protocole CAN v2, ECU24_CAN_MULTI (STM32G0B1), carte multitension 12-24 V */
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -16,7 +16,15 @@
 
 #define I_MAX_A             15.0f    /* à ajuster selon les buses */
 #define T_MAX_C             85
-#define V_MIN_V             18.0f    /* circuit 24 V */
+/* Carte multitension 12-24 V : le seuil de power_low suit la tension nominale.
+ * V_NOMINAL_V = 0  : détection automatique, une fois, à la fin du démarrage (1 s) ;
+ *             = 12 : forcé en 12 V (seuil 9 V) ;
+ *             = 24 : forcé en 24 V (seuil 18 V).
+ * Forcer la valeur si la tension peut être basse au démarrage (batterie faible en 24 V). */
+#define V_NOMINAL_V         0
+#define V_AUTO_SPLIT_V      16.5f    /* auto : au-dessus réseau 24 V, en dessous réseau 12 V */
+#define V_MIN_RATIO         0.75f    /* seuil bas = 75 % du nominal : 9 V en 12 V, 18 V en 24 V */
+#define V_MIN_FLOOR_V       9.0f     /* seuil tant que la détection n'est pas faite */
 
 /* Câblage du STWD100 (à vérifier sur le schéma) :
  * 0 = sa sortie coupe /OE des 595 : on ne le rafraîchit que si les commandes sont fraîches,
@@ -58,6 +66,8 @@ typedef struct {
     uint8_t  events;          /* F_SEQ_ERROR depuis le dernier statut */
     uint16_t rx_ok;
     uint8_t  rx_bad;
+    uint8_t  v_nominal;       /* 12 ou 24, 0 tant que la détection automatique n'est pas faite */
+    float    v_min;           /* seuil de power_low en vigueur */
 } Ecu;
 
 /* Fournies par la couche matérielle */
@@ -88,6 +98,8 @@ void ecu_init(Ecu *e, uint8_t ecu_id, uint32_t now) {
     e->timeout = true;
     e->boot_ms = now;
     e->last_fresh_ms = now - CMD_TIMEOUT_MS - 1u;    /* démarre en timeout */
+    e->v_nominal = (uint8_t)V_NOMINAL_V;
+    e->v_min = (V_NOMINAL_V != 0) ? V_MIN_RATIO * (float)V_NOMINAL_V : V_MIN_FLOOR_V;
     hw_outputs_apply(0u, false);                      /* 595 à 0, OE inactif */
 }
 
@@ -161,8 +173,23 @@ void ecu_on_frame(Ecu *e, uint16_t id, uint8_t dlc, const uint8_t d[8], uint32_t
     }
 }
 
+/* Détection 12 / 24 V : une seule fois, après le démarrage, sur une alimentation présente */
+static void detect_supply(Ecu *e, const Meas *m, uint32_t now) {
+    if (e->v_nominal != 0u || (uint32_t)(now - e->boot_ms) < 1000u || m->v_bus < V_MIN_FLOOR_V) {
+        return;
+    }
+    e->v_nominal = (m->v_bus > V_AUTO_SPLIT_V) ? 24u : 12u;
+    e->v_min = V_MIN_RATIO * (float)e->v_nominal;
+}
+
+/* Tension nominale retenue (12 ou 24), 0 si pas encore détectée */
+uint8_t ecu_supply_nominal(const Ecu *e) {
+    return e->v_nominal;
+}
+
 /* Boucle principale, toutes les 1 ms, après avoir vidé la file de trames */
 void ecu_tick_1ms(Ecu *e, const Meas *m, uint32_t now) {
+    detect_supply(e, m, now);
     e->timeout = (uint32_t)(now - e->last_fresh_ms) > CMD_TIMEOUT_MS;
     if (e->timeout) {
         e->arm_count = 0u;
@@ -200,7 +227,7 @@ static uint8_t status_flags(const Ecu *e, const Meas *m, uint32_t now) {
     if (!m->oe_ok)                            { f |= F_WD_OE; }
     if (m->i_bus > I_MAX_A)                   { f |= F_OVERCURRENT; }
     if (m->temp_c > T_MAX_C)                  { f |= F_OVERTEMP; }
-    if (!m->pg_5v || m->v_bus < V_MIN_V)      { f |= F_POWER_LOW; }
+    if (!m->pg_5v || m->v_bus < e->v_min)     { f |= F_POWER_LOW; }
     if ((uint32_t)(now - e->boot_ms) < 1000u) { f |= F_BOOT; }
     return f;
 }
