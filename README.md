@@ -1,10 +1,11 @@
 # ECU-OpenWeedLocator
 
-Commande CAN de 3 cartes **ECU24_CAN_MULTI** (STM32G0B1, 24 sorties chacune, soit 72 buses)
+Commande CAN de 3 cartes **ECU 20 voies** (ECU24_CAN_MULTI, STM32G0B1) : **20 voies** de buses
+par ECU, plus **4 voies de réserve** en cas d'avarie, soit 60 buses
 à partir d'un **OpenWeedLocator** (OWL) sur **Arduino VENTUNO Q**.
 
 La vision (sous Linux) repère les mauvaises herbes, le MCU du VENTUNO Q envoie l'état des
-buses toutes les 10 ms sur le bus CAN, et chaque ECU pilote ses 24 sorties en toute sécurité :
+buses toutes les 10 ms sur le bus CAN, et chaque ECU pilote ses 20 voies en toute sécurité :
 coupure automatique si les commandes s'arrêtent, arrêt d'urgence verrouillé,
 surveillance du courant, de la température et de l'alimentation (cartes multitension 12-24 V).
 
@@ -13,7 +14,7 @@ surveillance du courant, de la température et de l'alimentation (cartes multite
                                                                   │ CAN 500 kbit/s
                                          ┌────────────────────────┼────────────────────┐
                                          ▼                        ▼                    ▼
-                                  ECU 0 ─► 24 buses        ECU 1 ─► 24 buses    ECU 2 ─► 24 buses
+                                  ECU 0 ─► 20 buses        ECU 1 ─► 20 buses    ECU 2 ─► 20 buses
 ```
 
 ## Contenu du dépôt
@@ -25,6 +26,14 @@ surveillance du courant, de la température et de l'alimentation (cartes multite
 | [`controller/boom_can.py`](controller/boom_can.py) | Interface Python côté Linux du VENTUNO Q (Bridge Arduino) |
 | [`examples/owl_bridge.py`](examples/owl_bridge.py) | Exemple : convertir les détections OWL en voies de buses |
 | [`docs/wiki/`](docs/wiki/) | Documentation complète (copie du wiki GitHub) |
+
+## Voies et réserve
+
+Chaque ECU est un **ECU 20 voies** : les voies **1 à 20** commandent les buses. La carte a
+physiquement 24 sorties ; les **voies 21 à 24 sont gardées en réserve** pour remplacer une voie
+en avarie (sortie ou câble défectueux). Le protocole CAN transporte toujours les 24 bits, donc
+basculer une buse sur une voie de réserve ne demande qu'un changement de câblage et de
+correspondance dans `examples/owl_bridge.py` (`SPARE_MAP`).
 
 ## Notice d'utilisation
 
@@ -73,7 +82,7 @@ depuis 300 ms est signalé comme absent. À l'arrêt de l'application, un arrêt
 ```python
 from boom_can import Boom
 boom = Boom()
-boom.set_outputs([masque_ecu0, masque_ecu1, masque_ecu2])   # 24 bits par ECU, bit 0 = voie 1
+boom.set_outputs([masque_ecu0, masque_ecu1, masque_ecu2])   # un masque par ECU, bit 0 = voie 1 … bit 19 = voie 20
 ```
 
 Appelez `set_outputs` à chaque image traitée par OWL. Si Linux ne met plus à jour pendant

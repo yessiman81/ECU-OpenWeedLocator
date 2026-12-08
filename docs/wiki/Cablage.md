@@ -26,11 +26,14 @@
 
 L'adresse est lue sur SW2 (ADDR0 à ADDR3) **au démarrage** seulement : changez-la carte éteinte.
 
-| ECU | ADDR3 | ADDR2 | ADDR1 | ADDR0 | Commande | Statut | Buses |
+| ECU | ADDR3 | ADDR2 | ADDR1 | ADDR0 | Commande | Statut | Buses (voies 1-20) |
 |---|---|---|---|---|---|---|---|
-| 0 | off | off | off | off | 0x100 | 0x200 | 1-24 |
-| 1 | off | off | off | on | 0x101 | 0x201 | 25-48 |
-| 2 | off | off | on | off | 0x102 | 0x202 | 49-72 |
+| 0 | off | off | off | off | 0x100 | 0x200 | 1-20 |
+| 1 | off | off | off | on | 0x101 | 0x201 | 21-40 |
+| 2 | off | off | on | off | 0x102 | 0x202 | 41-60 |
+
+Les voies 21 à 24 de chaque ECU sont **en réserve** : laissez-les libres (ou précâblées) pour
+pouvoir y basculer une buse si une voie tombe en panne.
 
 Deux cartes avec la même adresse provoquent des erreurs de bus : chaque adresse doit être unique.
 

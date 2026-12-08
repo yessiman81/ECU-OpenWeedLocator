@@ -1,4 +1,5 @@
-/* ecu_can.c : protocole CAN v2, ECU24_CAN_MULTI (STM32G0B1), carte multitension 12-24 V */
+/* ecu_can.c : protocole CAN v2, ECU 20 voies (carte ECU24_CAN_MULTI, STM32G0B1), multitension 12-24 V.
+ * 20 voies utilisées (bits 0-19) + 4 voies de réserve en cas d'avarie (bits 20-23). */
 #include <stdint.h>
 #include <stdbool.h>
 

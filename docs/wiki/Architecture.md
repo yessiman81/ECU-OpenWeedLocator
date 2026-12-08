@@ -11,14 +11,15 @@
               ▼                           ▼                           ▼
         ECU 0 (SW2=0)               ECU 1 (SW2=1)               ECU 2 (SW2=2)
         STM32G0B1 + 3×74AHCT595     idem                        idem
-        24 sorties → buses 1-24     buses 25-48                 buses 49-72
+        20 voies → buses 1-20       buses 21-40                 buses 41-60
+        (+ 4 voies de réserve)      (+ 4 de réserve)            (+ 4 de réserve)
 ```
 
 ## Rôle de chaque élément
 
 ### OpenWeedLocator (Linux du VENTUNO Q)
 Analyse chaque image et donne la position des mauvaises herbes. La passerelle
-(`examples/owl_bridge.py`) traduit ces positions en un masque de 24 bits par ECU.
+(`examples/owl_bridge.py`) traduit ces positions en un masque par ECU (voies 1 à 20 utilisées).
 
 ### Contrôleur de rampe, partie Linux (`controller/boom_can.py`)
 - Transmet les masques au MCU par le **Bridge Arduino** (RPC entre Linux et le MCU).
@@ -35,7 +36,8 @@ Sur le VENTUNO Q, les ports CAN-FD sont pilotés par le MCU : Linux n'a pas d'in
 - Si la boucle du MCU se bloque, le compteur se fige et les ECU coupent en 50 ms.
 - Répète la trame STOP toutes les 100 ms pendant un arrêt d'urgence.
 
-### ECU24_CAN_MULTI (`firmware/ecu_can.c`)
+### ECU 20 voies, carte ECU24_CAN_MULTI (`firmware/ecu_can.c`)
+- **20 voies** utilisées + **4 voies de réserve** en cas d'avarie (24 sorties physiques).
 - Carte **multitension 12-24 V**.
 - Vérifie chaque trame (longueur, CRC-8, séquence).
 - Applique les sorties seulement en mode **RUN**.

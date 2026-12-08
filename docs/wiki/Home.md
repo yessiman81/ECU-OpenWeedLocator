@@ -1,7 +1,7 @@
 # ECU-OpenWeedLocator : wiki
 
 Bienvenue dans la documentation du projet **ECU-OpenWeedLocator** : la commande de
-72 buses de pulvérisation (3 cartes ECU24_CAN_MULTI de 24 sorties) par un
+60 buses de pulvérisation (3 **ECU 20 voies**, chacun avec 4 voies de réserve en cas d'avarie) par un
 OpenWeedLocator tournant sur un **Arduino VENTUNO Q**, à travers un bus CAN.
 
 ## Par où commencer

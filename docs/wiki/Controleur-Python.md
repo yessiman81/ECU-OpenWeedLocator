@@ -34,7 +34,7 @@ Le port utilisé est le **CAN-FD avec transceiver du bornier à vis**, en CAN cl
 from boom_can import Boom
 
 boom = Boom()
-boom.set_outputs([0b101, 0, 1 << 23])     # ECU0 voies 1 et 3, ECU2 voie 24
+boom.set_outputs([0b101, 0, 1 << 19])     # ECU0 voies 1 et 3, ECU2 voie 20
 status, diag = boom.snapshot()            # derniers statuts et diagnostics
 print(boom.missing_ecus())                # ECU silencieux depuis plus de 300 ms
 boom.estop()                              # arrêt d'urgence
@@ -51,7 +51,7 @@ voir le bloc `__main__` de `boom_can.py`.
 | Méthode | Description |
 |---|---|
 | `Boom()` | objet de commande ; l'envoi cyclique tourne déjà sur le MCU |
-| `set_outputs(masks24)` | liste de 3 entiers 24 bits ; à appeler à chaque image (au moins toutes les 200 ms) |
+| `set_outputs(masks24)` | liste de 3 masques (bit 0 = voie 1 … bit 19 = voie 20, bits 20-23 = réserve) ; à appeler à chaque image (au moins toutes les 200 ms) |
 | `estop()` | STOP envoyé tout de suite par le MCU, puis toutes les 100 ms |
 | `release(ecu_mask=0b111)` | RELEASE ; lève `RuntimeError` si une voie est encore demandée |
 | `snapshot()` | `(status, diag)` : dictionnaires indexés par numéro d'ECU |

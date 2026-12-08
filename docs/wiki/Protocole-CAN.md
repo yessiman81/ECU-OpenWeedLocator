@@ -32,7 +32,7 @@ Les trames STATUS et DIAG n'ont pas de CRC (l'octet 7 sert aux données).
 
 | Octet | Contenu |
 |---|---|
-| 0-2 | Sorties demandées, 24 bits (bit 0 = voie 1, bit 23 = voie 24) |
+| 0-2 | Sorties demandées, 24 bits : bits 0-19 = voies 1 à 20, bits 20-23 = voies de réserve 21 à 24 |
 | 3-5 | Réservé, 0 |
 | 6 | Compteur de séquence (0-255, +1 à chaque période) |
 | 7 | CRC-8 |
