@@ -9,6 +9,8 @@ buses toutes les 10 ms sur le bus CAN, et chaque ECU pilote ses 20 voies en tout
 coupure automatique si les commandes s'arrêtent, arrêt d'urgence verrouillé,
 surveillance du courant, de la température et de l'alimentation (cartes multitension 12-24 V).
 
+![Plaquette « Système de pulvérisation sélective » : rampe avant de 3 m, 60 buses, 2 caméras, 3 ECU et Arduino VENTUNO Q](docs/images/plaquette-a3-paysage.png)
+
 ```
  Caméra ──► VENTUNO Q : Linux (OWL + boom_can.py) ─Bridge─► MCU STM32H5 (ventuno_mcu.ino)
                                                                   │ CAN 500 kbit/s
