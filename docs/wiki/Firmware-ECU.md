@@ -99,3 +99,7 @@ sur un tracteur 12 V, vous pouvez forcer `V_NOMINAL_V = 12`.
 2. Brancher une sonde ST-LINK sur le connecteur SWD de la carte.
 3. *Run → Debug* (ou STM32CubeProgrammer) pour écrire le binaire.
 4. Régler SW2, mettre sous tension : l'ECU démarre en mode SAFE, drapeau `boot` levé pendant 1 s.
+
+## Couche matérielle STM32G0B1 (`firmware/bsp/`)
+
+`ecu_bsp.c/.h` implémente `hw_outputs_apply`, `hw_wd_kick` et les mesures pour la carte ECU24 ; `main_ecu.c` assemble le tout avec `ecu_can.c`. Voir `firmware/bsp/README_BSP.md` pour le brochage et la configuration CubeMX. Depuis la carte V7m, `PG_5V` (PC4), `WD_OK` (PB12) et `/OE` (PB13) sont relus par le microcontrôleur.
