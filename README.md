@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/logo-owl-ventuno.jpeg" alt="Logo OWL Open Weed Locator sur VENTUNO Q" width="200">
+</p>
+
 # ECU-OpenWeedLocator
 
 Commande CAN de 3 cartes **ECU 20 voies** (ECU24_CAN_MULTI, STM32G0B1) : **20 voies** de buses
